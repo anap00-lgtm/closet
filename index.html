@@ -200,6 +200,7 @@
 
     <label class="lbl">Foto (opcional)</label>
     <input type="file" id="p-foto" accept="image/*">
+    <div class="checks" style="margin-top:8px"><label><input type="checkbox" id="p-limpiar" checked> Limpiar fondo y centrar (recomendado)</label></div>
     <div id="p-prev"></div>
 
     <label class="lbl">Nombre</label>
@@ -413,7 +414,12 @@ function cerrarForm(){ $('modal').hidden = true; }
 $('p-foto').onchange = async e => {
   const f = e.target.files[0];
   if (!f) return;
-  fotoTmp = await comprimir(f);
+  $('p-prev').innerHTML = '<p class="mini">Preparando foto…</p>';
+  try {
+    fotoTmp = await procesarPrenda(await leerRaw(f), $('p-limpiar').checked);
+  } catch(err) {
+    fotoTmp = await comprimir(f);
+  }
   $('p-prev').innerHTML = `<img src="${fotoTmp}">`;
 };
 $('p-cancelar').onclick = cerrarForm;
@@ -452,6 +458,121 @@ $('p-borrar').onclick = () => {
   guardar(); cerrarForm(); renderCloset();
   toast('Prenda eliminada');
 };
+
+/* ---------- Procesar foto de prenda: contraste, quitar fondo y centrar en 3:4 ---------- */
+function leerRaw(file){
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+function cargarImg(src){
+  return new Promise((res, rej) => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = rej;
+    i.src = src;
+  });
+}
+function mediana(arr){
+  arr.sort((a, b) => a - b);
+  return arr[arr.length >> 1];
+}
+function procesarPrenda(src, limpiar){
+  return cargarImg(src).then(img => {
+    const s = Math.min(1, 900 / Math.max(img.width, img.height));
+    const w = Math.max(1, Math.round(img.width * s)), h = Math.max(1, Math.round(img.height * s));
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, w, h);
+    const id = g.getImageData(0, 0, w, h), d = id.data, n = w * h;
+
+    // 1) Contraste automático: estira los tonos para que la foto no se vea apagada
+    const hist = new Uint32Array(256);
+    for (let p = 0; p < n; p++) {
+      const i = p * 4;
+      hist[(d[i] * 0.3 + d[i+1] * 0.59 + d[i+2] * 0.11) | 0]++;
+    }
+    let lo = 0, hi = 255, a = 0;
+    for (let v = 0; v < 256; v++) { a += hist[v]; if (a >= n * 0.02) { lo = v; break; } }
+    a = 0;
+    for (let v = 0; v < 256; v++) { a += hist[v]; if (a >= n * 0.98) { hi = v; break; } }
+    if (hi - lo > 40) {
+      const f = 255 / (hi - lo);
+      for (let i = 0; i < n * 4; i += 4) {
+        for (let k = 0; k < 3; k++) {
+          const v = (d[i + k] - lo) * f;
+          d[i + k] = v < 0 ? 0 : v > 255 ? 255 : v;
+        }
+      }
+    }
+
+    // 2) Quitar fondo: colores parecidos al fondo que tocan la orilla
+    let mask = null;
+    if (limpiar) {
+      const rs = [], gs = [], bs = [];
+      const tomar = i => { rs.push(d[i]); gs.push(d[i+1]); bs.push(d[i+2]); };
+      for (let x = 0; x < w; x++) { tomar(x * 4); tomar(((h - 1) * w + x) * 4); }
+      for (let y = 0; y < h; y++) { tomar(y * w * 4); tomar((y * w + w - 1) * 4); }
+      const R = mediana(rs), G = mediana(gs), B = mediana(bs);
+      const T2 = 30 * 30;
+      const esFondo = new Uint8Array(n);
+      for (let p = 0; p < n; p++) {
+        const i = p * 4;
+        const dr = d[i] - R, dg = d[i+1] - G, db = d[i+2] - B;
+        esFondo[p] = (dr*dr + dg*dg + db*db < T2) ? 1 : 0;
+      }
+      const fondo = new Uint8Array(n), cola = new Int32Array(n);
+      let ini = 0, fin = 0;
+      const meter = p => { if (esFondo[p] && !fondo[p]) { fondo[p] = 1; cola[fin++] = p; } };
+      for (let x = 0; x < w; x++) { meter(x); meter((h - 1) * w + x); }
+      for (let y = 0; y < h; y++) { meter(y * w); meter(y * w + w - 1); }
+      while (ini < fin) {
+        const p = cola[ini++], x = p % w, y = (p / w) | 0;
+        if (x > 0) meter(p - 1);
+        if (x < w - 1) meter(p + 1);
+        if (y > 0) meter(p - w);
+        if (y < h - 1) meter(p + w);
+      }
+      mask = new Uint8Array(n);
+      let cuenta = 0;
+      for (let p = 0; p < n; p++) { mask[p] = fondo[p] ? 0 : 1; cuenta += mask[p]; }
+      if (cuenta < n * 0.05) mask = null; // no se detectó la prenda: dejar la foto tal cual
+      else for (let p = 0; p < n; p++) d[p * 4 + 3] = mask[p] ? 255 : 0;
+    }
+
+    // 3) Recortar al contenido
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const p = y * w + x;
+      if (!mask || mask[p]) {
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+    }
+    if (x1 < 0) { x0 = 0; y0 = 0; x1 = w - 1; y1 = h - 1; }
+
+    // 4) Lienzo 3:4 con fondo crema neutro y la prenda centrada
+    const W = 600, H = 800;
+    const t = document.createElement('canvas');
+    t.width = w; t.height = h;
+    t.getContext('2d').putImageData(id, 0, 0);
+    const out = document.createElement('canvas');
+    out.width = W; out.height = H;
+    const o = out.getContext('2d');
+    o.fillStyle = '#f4f1ee';
+    o.fillRect(0, 0, W, H);
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    const k = Math.min((W * 0.82) / bw, (H * 0.82) / bh);
+    const dw = bw * k, dh = bh * k, dx = (W - dw) / 2, dy = (H - dh) / 2;
+    o.imageSmoothingQuality = 'high';
+    o.drawImage(t, x0, y0, bw, bh, dx, dy, dw, dh);
+    return out.toDataURL('image/jpeg', 0.88);
+  });
+}
 
 /* ---------- Temporada ---------- */
 function temporada(){
