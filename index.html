@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#3a6ea5">
+<title>Mi closet</title>
+<meta name="claude:search" content="App personal para armar outfits con tu propio closet: registra prendas con foto, elige ocasión (oficina, diario o salida) y recibe cinco combinaciones ordenadas de formal a relajado. Incluye tablero de inspiración y copia de seguridad. Otros nombres: closet digital, planeador de outfits, armador de looks.">
+<style>
+  :root {
+    --bg: #f5f9fd; --card: #ffffff; --ink: #1f2d3d; --mute: #6b7b8c;
+    --blue: #3a6ea5; --blue-dark: #24517f; --blue-soft: #e3eefb;
+    --sage: #d6e8f7; --sage-ink: #1d4f80; --gray: #eceff3; --gray-ink: #5d6b7a;
+    --line: #d9e4f0;
+    --shadow: 0 8px 24px rgba(36, 81, 127, .10);
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: var(--sans); color: var(--ink);
+    background: linear-gradient(180deg, #fbfdff 0%, #e9f1fa 100%);
+    min-height: 100vh; padding-bottom: 96px; -webkit-font-smoothing: antialiased;
+  }
+  header { padding: 22px 18px 6px; }
+  header h1 { margin: 0; font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 30px; color: var(--blue-dark); }
+  header p { margin: 2px 0 0; color: var(--mute); font-size: 14px; letter-spacing: .3px; }
+
+  nav {
+    position: fixed; bottom: 12px; left: 12px; right: 12px; display: flex; gap: 6px;
+    background: rgba(255,255,255,.94); backdrop-filter: blur(8px);
+    border-radius: 22px; box-shadow: var(--shadow); padding: 6px; z-index: 5;
+  }
+  nav button { flex: 1; border: 0; background: none; border-radius: 16px; padding: 12px 4px; color: var(--mute); font: inherit; font-size: 14px; cursor: pointer; }
+  nav button.on { background: var(--blue-soft); color: var(--blue-dark); font-weight: 600; }
+
+  main { padding: 6px 14px; }
+  section[hidden] { display: none; }
+  h2 { font-family: var(--serif); font-weight: 400; font-size: 22px; margin: 10px 2px 8px; color: var(--blue-dark); }
+
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0 14px; }
+  select, input[type=text], input[type=file], textarea {
+    font: inherit; font-size: 15px; padding: 11px 12px; border: 1px solid var(--line);
+    border-radius: 14px; background: #fff; color: var(--ink); max-width: 100%;
+  }
+  textarea { width: 100%; min-height: 90px; font-size: 13px; }
+  select:focus, input:focus, textarea:focus { outline: 2px solid var(--blue-soft); border-color: var(--blue); }
+
+  button.main {
+    background: linear-gradient(135deg, #5b8fc4, var(--blue-dark)); color: #fff; border: 0;
+    border-radius: 16px; padding: 12px 18px; font: inherit; font-weight: 600; font-size: 15px;
+    box-shadow: 0 6px 16px rgba(36, 81, 127, .28); cursor: pointer;
+  }
+  button.sec {
+    background: #fff; color: var(--blue-dark); border: 1px solid var(--line); border-radius: 14px;
+    padding: 10px 14px; font: inherit; font-size: 14px; cursor: pointer;
+  }
+  button.link { background: none; border: 0; color: var(--blue-dark); font: inherit; font-size: 13px; padding: 6px 0 0; cursor: pointer; }
+  button:disabled { opacity: .6; }
+
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  @media (min-width: 700px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+  .card { background: var(--card); border-radius: 20px; padding: 9px; cursor: pointer; box-shadow: var(--shadow); }
+  .card img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 14px; background: var(--blue-soft); display: block; }
+  .sinfoto {
+    width: 100%; aspect-ratio: 3/4; border-radius: 14px; background: linear-gradient(160deg, #eef5fc, #d6e6f5);
+    color: var(--blue-dark); display: flex; align-items: center; justify-content: center;
+    font-family: var(--serif); font-style: italic; font-size: 15px; text-align: center; padding: 8px;
+  }
+  .sinfoto.sm { width: 88px; height: 118px; aspect-ratio: auto; flex: 0 0 auto; font-size: 13px; }
+  .nom { font-weight: 600; margin: 8px 2px 2px; font-size: 15px; }
+  .mini { font-size: 12.5px; color: var(--mute); margin: 2px 2px 0; line-height: 1.4; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; margin: 6px 2px 0; }
+  .badge.activa { background: var(--sage); color: var(--sage-ink); }
+  .badge.guardada { background: var(--gray); color: var(--gray-ink); }
+  .chip { display: inline-block; font-size: 12px; background: var(--blue-soft); color: var(--blue-dark); border-radius: 999px; padding: 4px 10px; margin: 3px 3px 0 0; }
+  .vacio { color: var(--mute); text-align: center; padding: 28px 12px; font-family: var(--serif); font-style: italic; font-size: 16px; }
+
+  .panel { background: var(--card); border-radius: 20px; padding: 16px; box-shadow: var(--shadow); margin: 12px 0; }
+  .panel p { margin: 4px 0 0; }
+
+  .outfit { background: var(--card); border-radius: 22px; padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
+  .pill { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; padding: 5px 11px; border-radius: 999px; color: #fff; }
+  .pill.f3 { background: #1f3a5f; }
+  .pill.f2 { background: var(--blue); }
+  .pill.f1 { background: #6fa3c9; }
+  .fila { display: flex; gap: 10px; overflow-x: auto; margin: 12px 0 8px; padding-bottom: 4px; }
+  .fila img { width: 88px; height: 118px; object-fit: cover; border-radius: 14px; flex: 0 0 auto; background: var(--blue-soft); }
+  .aviso { background: #eef5fc; color: var(--blue-dark); border-radius: 16px; padding: 14px; font-size: 14px; line-height: 1.5; }
+
+  .modal { position: fixed; inset: 0; background: rgba(31, 45, 61, .45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+  .modal[hidden] { display: none; }
+  .sheet { background: #fff; width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; border-radius: 26px 26px 0 0; padding: 20px 18px 26px; }
+  .sheet label.lbl { display: block; font-size: 12.5px; color: var(--mute); font-weight: 600; margin: 14px 0 5px; letter-spacing: .3px; }
+  .sheet input[type=text], .sheet select { width: 100%; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px; }
+  .checks label { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 14px; cursor: pointer; }
+  .checks label:has(input:checked) { background: var(--blue-soft); border-color: var(--blue); color: var(--blue-dark); }
+  .acciones { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+  #p-prev img { width: 120px; height: 160px; object-fit: cover; border-radius: 16px; margin-top: 8px; }
+  input[type=file] { font-size: 14px; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: var(--blue-dark); color: #fff;
+    padding: 11px 18px; border-radius: 14px; font-size: 14px; box-shadow: var(--shadow); z-index: 20;
+    opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 90vw; text-align: center;
+  }
+  #toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Mi closet</h1>
+  <p>tu ropa, combinada con intención</p>
+</header>
+
+<main>
+  <!-- CLOSET -->
+  <section id="tab-closet">
+    <div class="row">
+      <select id="fil-cat"><option value="">Todas las categorías</option></select>
+      <select id="fil-est">
+        <option value="">Activas y guardadas</option>
+        <option value="activa">Solo activas</option>
+        <option value="guardada">Solo guardadas</option>
+      </select>
+      <button class="main" id="btn-nueva">+ Agregar prenda</button>
+    </div>
+    <div class="grid" id="grid"></div>
+
+    <div class="panel" style="margin-top:18px">
+      <div class="nom" style="margin-top:0">Copia de seguridad</div>
+      <p class="mini">Antes de borrar la app o cambiar de celular, genera tu respaldo, cópialo y guárdalo en tus notas o en WhatsApp. Para recuperarlo, pégalo abajo y toca Restaurar.</p>
+      <div class="row" style="margin:10px 0 8px">
+        <button class="sec" id="btn-generar-resp">Generar respaldo</button>
+        <button class="sec" id="btn-copiar-resp">Copiar</button>
+      </div>
+      <textarea id="respaldo" placeholder="Aquí aparece tu respaldo, o pega uno guardado para restaurarlo"></textarea>
+      <div class="row" style="margin:10px 0 0">
+        <button class="main" id="btn-restaurar">Restaurar desde lo que pegaste</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ARMAR -->
+  <section id="tab-armar" hidden>
+    <h2>¿Qué traes hoy?</h2>
+    <div class="row">
+      <select id="occ">
+        <option value="oficina">Oficina</option>
+        <option value="diario">Diario</option>
+        <option value="salida">Salida</option>
+      </select>
+      <select id="temp">
+        <option value="auto">Temporada automática</option>
+        <option value="fria">Fría (otoño-invierno)</option>
+        <option value="calida">Cálida (primavera-verano)</option>
+      </select>
+      <button class="main" id="btn-generar">Dame 5 opciones</button>
+    </div>
+    <div class="mini" id="temp-txt"></div>
+    <div id="res" style="margin-top:14px"></div>
+  </section>
+
+  <!-- INSPIRACIÓN -->
+  <section id="tab-insp" hidden>
+    <h2>Mi inspiración</h2>
+    <div class="panel">
+      <div class="nom" style="margin-top:0">Agregar un outfit que te guste</div>
+      <div class="row" style="margin-bottom:10px"><input type="file" id="i-foto" accept="image/*"></div>
+      <input type="text" id="i-etiq" placeholder="Etiquetas: clásico, neutros, saco oversize" style="width:100%">
+      <div class="row" style="margin-bottom:0"><button class="main" id="i-add">Guardar inspiración</button></div>
+    </div>
+    <div class="panel">
+      <div class="nom" style="margin-top:0">Tu perfil de estilo</div>
+      <div id="perfil" style="margin-top:8px"></div>
+      <p class="mini">La app da prioridad a prendas que coincidan con estas etiquetas.</p>
+    </div>
+    <div class="grid" id="i-grid"></div>
+  </section>
+</main>
+
+<nav>
+  <button class="on" data-tab="closet">Mi closet</button>
+  <button data-tab="armar">Armar</button>
+  <button data-tab="insp">Inspiración</button>
+</nav>
+
+<div id="toast"></div>
+
+<!-- MODAL PRENDA -->
+<div class="modal" id="modal" hidden>
+  <div class="sheet">
+    <div style="font-family:var(--serif);font-size:24px;font-style:italic;color:var(--blue-dark)" id="p-titulo">Nueva prenda</div>
+    <input type="hidden" id="p-id">
+
+    <label class="lbl">Foto (opcional)</label>
+    <input type="file" id="p-foto" accept="image/*">
+    <div id="p-prev"></div>
+
+    <label class="lbl">Nombre</label>
+    <input type="text" id="p-nombre" placeholder="Ej. Blusa de lino blanca">
+
+    <label class="lbl">Categoría</label>
+    <select id="p-cat">
+      <option>Blusa</option><option>Camisa</option><option>Playera</option><option>Pantalón</option>
+      <option>Falda</option><option>Vestido</option><option>Saco/Cardigan</option><option>Zapatos</option>
+    </select>
+
+    <label class="lbl">Color</label>
+    <input type="text" id="p-color" placeholder="Ej. beige, azul marino">
+    <div class="checks" style="margin-top:8px"><label><input type="checkbox" id="p-neutro"> Es neutro</label></div>
+
+    <label class="lbl">Grosor</label>
+    <select id="p-grosor">
+      <option value="ligero">Ligero</option><option value="medio">Medio</option><option value="abrigador">Abrigador</option>
+    </select>
+
+    <label class="lbl">Cobertura</label>
+    <select id="p-cob">
+      <option value="larga">Manga larga</option><option value="3/4">Manga 3/4</option>
+      <option value="sin mangas">Sin mangas</option><option value="corta">Manga corta</option>
+    </select>
+
+    <label class="lbl">Ocasiones</label>
+    <div class="checks" id="p-occ">
+      <label><input type="checkbox" name="occ" value="oficina"> Oficina</label>
+      <label><input type="checkbox" name="occ" value="diario"> Diario</label>
+      <label><input type="checkbox" name="occ" value="salida"> Salida</label>
+    </div>
+
+    <label class="lbl">Formalidad</label>
+    <select id="p-form">
+      <option value="formal">Formal</option><option value="business">Business casual</option><option value="relajado">Relajado</option>
+    </select>
+
+    <label class="lbl">Estilo</label>
+    <input type="text" id="p-estilo" list="estilos" placeholder="Ej. clásico, minimalista, romántico">
+    <datalist id="estilos"><option>clásico</option><option>minimalista</option><option>romántico</option><option>casual con onda</option><option>sporty</option></datalist>
+
+    <label class="lbl">Me gusta</label>
+    <select id="p-calif">
+      <option value="encanta">Me encanta</option><option value="gusta">Me gusta</option><option value="no">No me gusta</option>
+    </select>
+
+    <label class="lbl">Estado</label>
+    <select id="p-estado">
+      <option value="activa">Activa (la uso ahorita)</option><option value="guardada">Guardada (fuera de temporada)</option>
+    </select>
+
+    <label class="lbl">Etiquetas (opcional, para empatar con tu inspiración)</label>
+    <input type="text" id="p-etiq" placeholder="Ej. oversize, entallado, con botones">
+
+    <div class="acciones">
+      <button class="sec" id="p-borrar" hidden style="color:#a04040">Eliminar</button>
+      <div>
+        <button class="sec" id="p-cancelar">Cancelar</button>
+        <button class="main" id="p-guardar">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY = 'mi-closet-v1';
+const CATS = ['Blusa','Camisa','Playera','Pantalón','Falda','Vestido','Saco/Cardigan','Zapatos'];
+const SUP = ['Blusa','Camisa','Playera'];
+const INF = ['Pantalón','Falda'];
+const FORM_VAL = { formal:3, business:2, relajado:1 };
+const FORM_NOM = { 3:'Formal', 2:'Business casual', 1:'Relajado' };
+const CALIF = { encanta:3, gusta:1, no:-3 };
+const DIA = 24*3600*1000;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = t => String(t ?? '').trim().toLowerCase();
+const parseTags = s => String(s || '').split(',').map(norm).filter(Boolean);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+let toastT;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600);
+}
+
+function cargar(){
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d) return { items: d.items || [], insp: d.insp || [], usos: d.usos || {} };
+  } catch(e) {}
+  return { items: [], insp: [], usos: {} };
+}
+let st = cargar();
+function guardar(){
+  try { localStorage.setItem(KEY, JSON.stringify(st)); return true; }
+  catch(e) { toast('No hay espacio para guardar más. Usa fotos más chicas o borra algunas.'); return false; }
+}
+
+function comprimir(file){
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 600, s = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/jpeg', 0.75));
+      };
+      img.onerror = rej; img.src = r.result;
+    };
+    r.onerror = rej; r.readAsDataURL(file);
+  });
+}
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== 'tab-' + b.dataset.tab);
+  if (b.dataset.tab === 'closet') renderCloset();
+  if (b.dataset.tab === 'insp') renderInsp();
+  if (b.dataset.tab === 'armar') actualizarTemp();
+});
+
+/* ---------- Closet ---------- */
+function llenarCategorias(){
+  $('fil-cat').innerHTML = '<option value="">Todas las categorías</option>' + CATS.map(c => `<option>${c}</option>`).join('');
+}
+function renderCloset(){
+  const fc = $('fil-cat').value, fe = $('fil-est').value;
+  const lista = st.items.filter(i => (!fc || i.categoria === fc) && (!fe || i.estado === fe));
+  $('grid').innerHTML = lista.length ? lista.map(i => `
+    <div class="card" data-id="${i.id}">
+      ${i.foto ? `<img src="${i.foto}" alt="">` : `<div class="sinfoto">${esc(i.nombre)}</div>`}
+      <div class="nom">${esc(i.nombre)}</div>
+      <div class="mini">${esc(i.categoria)} · ${esc(i.color)}</div>
+      <span class="badge ${i.estado}">${i.estado === 'activa' ? 'Activa' : 'Guardada'}</span><br>
+      <button class="link" data-toggle="${i.id}">${i.estado === 'activa' ? 'Guardar para después' : 'Activar'}</button>
+    </div>`).join('')
+    : '<p class="vacio">Todavía no hay prendas. Agrega la primera con el botón de arriba.</p>';
+}
+$('grid').onclick = e => {
+  const t = e.target;
+  if (t.dataset.toggle) {
+    const it = st.items.find(x => x.id === t.dataset.toggle);
+    it.estado = it.estado === 'activa' ? 'guardada' : 'activa';
+    guardar(); renderCloset(); return;
+  }
+  const c = t.closest('.card');
+  if (c) abrirForm(c.dataset.id);
+};
+$('fil-cat').onchange = renderCloset;
+$('fil-est').onchange = renderCloset;
+$('btn-nueva').onclick = () => abrirForm(null);
+
+/* ---------- Respaldo (copiar y pegar, funciona en cualquier navegador) ---------- */
+$('btn-generar-resp').onclick = () => {
+  const datos = { version: 1, fecha: new Date().toISOString(), items: st.items, insp: st.insp, usos: st.usos };
+  $('respaldo').value = JSON.stringify(datos);
+  $('respaldo').select();
+  toast('Respaldo listo. Cópialo y guárdalo.');
+};
+$('btn-copiar-resp').onclick = async () => {
+  if (!$('respaldo').value) { toast('Primero genera el respaldo'); return; }
+  $('respaldo').select();
+  try { await navigator.clipboard.writeText($('respaldo').value); toast('Respaldo copiado'); }
+  catch(e) { document.execCommand && document.execCommand('copy') ? toast('Respaldo copiado') : toast('Mantén presionado el texto y copia'); }
+};
+$('btn-restaurar').onclick = () => {
+  const txt = $('respaldo').value.trim();
+  try {
+    const d = JSON.parse(txt);
+    if (!Array.isArray(d.items)) throw new Error('formato');
+    st = { items: d.items || [], insp: d.insp || [], usos: d.usos || {} };
+    if (guardar()) { $('respaldo').value = ''; renderCloset(); renderInsp(); toast('Respaldo restaurado: ' + st.items.length + ' prendas'); }
+  } catch(err) {
+    toast('Eso no parece un respaldo válido');
+  }
+};
+
+/* ---------- Form de prenda ---------- */
+let fotoTmp = null;
+function abrirForm(id){
+  const i = id ? st.items.find(x => x.id === id) : null;
+  $('p-id').value = i ? i.id : '';
+  $('p-titulo').textContent = i ? 'Editar prenda' : 'Nueva prenda';
+  $('p-nombre').value = i?.nombre || '';
+  $('p-cat').value = i?.categoria || 'Blusa';
+  $('p-color').value = i?.color || '';
+  $('p-neutro').checked = !!i?.neutro;
+  $('p-grosor').value = i?.grosor || 'ligero';
+  $('p-cob').value = i?.cobertura || 'larga';
+  document.querySelectorAll('input[name=occ]').forEach(c => c.checked = i ? i.ocasiones.includes(c.value) : c.value === 'diario');
+  $('p-form').value = i?.formalidad || 'business';
+  $('p-estilo').value = i?.estilo || '';
+  $('p-calif').value = i?.calificacion || 'gusta';
+  $('p-estado').value = i?.estado || 'activa';
+  $('p-etiq').value = i ? (i.etiquetas || []).join(', ') : '';
+  $('p-borrar').hidden = !i;
+  resetBorrar();
+  $('p-foto').value = '';
+  fotoTmp = i?.foto || null;
+  $('p-prev').innerHTML = fotoTmp ? `<img src="${fotoTmp}">` : '';
+  $('modal').hidden = false;
+}
+function cerrarForm(){ $('modal').hidden = true; }
+$('p-foto').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  fotoTmp = await comprimir(f);
+  $('p-prev').innerHTML = `<img src="${fotoTmp}">`;
+};
+$('p-cancelar').onclick = cerrarForm;
+$('p-guardar').onclick = () => {
+  const nombre = $('p-nombre').value.trim();
+  if (!nombre) { toast('Ponle un nombre a la prenda'); return; }
+  const ocasiones = [...document.querySelectorAll('input[name=occ]:checked')].map(c => c.value);
+  if (!ocasiones.length) { toast('Elige al menos una ocasión'); return; }
+  const datos = {
+    nombre, categoria: $('p-cat').value, color: $('p-color').value.trim(),
+    neutro: $('p-neutro').checked, grosor: $('p-grosor').value, cobertura: $('p-cob').value,
+    ocasiones, formalidad: $('p-form').value, estilo: $('p-estilo').value.trim(),
+    calificacion: $('p-calif').value, estado: $('p-estado').value,
+    etiquetas: parseTags($('p-etiq').value), foto: fotoTmp
+  };
+  const id = $('p-id').value;
+  if (id) Object.assign(st.items.find(x => x.id === id), datos);
+  else st.items.push({ id: uid(), ...datos });
+  if (guardar()) { cerrarForm(); renderCloset(); }
+};
+/* Eliminar: dos toques para no borrar por accidente */
+function resetBorrar(){
+  const b = $('p-borrar');
+  b.dataset.ok = ''; b.textContent = 'Eliminar';
+}
+$('p-borrar').onclick = () => {
+  const b = $('p-borrar');
+  if (b.dataset.ok !== '1') {
+    b.dataset.ok = '1'; b.textContent = 'Toca otra vez para eliminar';
+    setTimeout(resetBorrar, 3000);
+    return;
+  }
+  const id = $('p-id').value;
+  st.items = st.items.filter(x => x.id !== id);
+  delete st.usos[id];
+  guardar(); cerrarForm(); renderCloset();
+  toast('Prenda eliminada');
+};
+
+/* ---------- Temporada ---------- */
+function temporada(){
+  const s = $('temp').value;
+  if (s !== 'auto') return s;
+  return [11,12,1,2].includes(new Date().getMonth() + 1) ? 'fria' : 'calida';
+}
+function actualizarTemp(){
+  const t = temporada();
+  $('temp-txt').textContent = t === 'fria'
+    ? 'Temporada fría: incluyo prendas abrigadoras.'
+    : 'Temporada cálida: solo prendas ligeras y medias.';
+}
+$('temp').onchange = actualizarTemp;
+
+/* ---------- Generador ---------- */
+function puntuar(piezas, temp, perfil){
+  let s = 0;
+  piezas.forEach(p => s += CALIF[p.calificacion] || 0);
+  s += piezas.filter(p => p.neutro).length * 0.5;
+  const estilos = [...new Set(piezas.map(p => norm(p.estilo)).filter(Boolean))];
+  if (estilos.length === 1) s += 3;
+  else if (estilos.length > 2) s -= 2;
+  piezas.forEach(p => {
+    const tags = [p.estilo, p.color, ...(p.etiquetas || [])].map(norm);
+    if (tags.some(t => perfil.has(t))) s += 1;
+  });
+  piezas.forEach(p => {
+    const u = st.usos[p.id];
+    if (u && Date.now() - u < 3 * DIA) s -= 2;
+  });
+  if (temp === 'fria' && piezas.some(p => p.grosor !== 'ligero')) s += 1;
+  s += Math.random() * 0.5;
+  return s;
+}
+
+function generar(){
+  const occ = $('occ').value;
+  const temp = temporada();
+  const perfil = new Set(st.insp.flatMap(x => x.etiquetas));
+  const act = st.items.filter(i => i.estado === 'activa' && i.ocasiones.includes(occ) && !(temp === 'calida' && i.grosor === 'abrigador'));
+  const sup = act.filter(i => SUP.includes(i.categoria));
+  const inf = act.filter(i => INF.includes(i.categoria));
+  const vest = act.filter(i => i.categoria === 'Vestido');
+  const capas = act.filter(i => i.categoria === 'Saco/Cardigan');
+  const zap = act.filter(i => i.categoria === 'Zapatos');
+
+  if (!zap.length) return mostrar('<div class="aviso">Necesitas al menos un par de zapatos activo.</div>');
+  if (!(vest.length || (sup.length && inf.length)))
+    return mostrar('<div class="aviso">Para esta ocasión necesitas un vestido, o una parte de arriba y una de abajo, activos.</div>');
+
+  const bases = [];
+  zap.forEach(z => {
+    vest.forEach(v => bases.push([v, z]));
+    sup.forEach(s => inf.forEach(i => bases.push([s, i, z])));
+  });
+
+  const cands = [], vistos = new Set();
+  bases.forEach(b => {
+    [null, ...capas].forEach(c => {
+      const p = c ? [...b, c] : b;
+      const cubre = !!c || p.some(x => (SUP.includes(x.categoria) || x.categoria === 'Vestido') && ['larga','3/4'].includes(x.cobertura));
+      if (occ === 'oficina' && !cubre) return;
+      const firma = p.map(x => x.id).sort().join('|');
+      if (vistos.has(firma)) return;
+      vistos.add(firma);
+      const nivel = Math.round(p.reduce((a, x) => a + FORM_VAL[x.formalidad], 0) / p.length);
+      cands.push({ piezas: p, nivel, score: puntuar(p, temp, perfil) });
+    });
+  });
+
+  if (!cands.length) return mostrar('<div class="aviso">No encontré outfits para esta ocasión. Revisa que tus prendas activas tengan marcada esta ocasión.</div>');
+
+  cands.sort((a, b) => b.score - a.score);
+  const eleg = [], usados = new Set();
+  // 1 formal, 2 business casual, 2 relajados
+  [[3,1],[2,2],[1,2]].forEach(([n, k]) => {
+    let c = 0;
+    for (const x of cands) {
+      if (c >= k) break;
+      if (x.nivel === n && !usados.has(x)) { eleg.push(x); usados.add(x); c++; }
+    }
+  });
+  for (const x of cands) {
+    if (eleg.length >= 5) break;
+    if (!usados.has(x)) { eleg.push(x); usados.add(x); }
+  }
+  eleg.sort((a, b) => b.nivel - a.nivel);
+  mostrarOutfits(eleg);
+}
+
+function mostrar(html){ $('res').innerHTML = html; }
+
+function mostrarOutfits(lista){
+  window.ultimos = lista;
+  const falta = lista.length < 5 ? `<div class="aviso" style="margin-bottom:12px">Solo encontré ${lista.length} opciones con tu ropa activa. Agrega más prendas para ver las cinco.</div>` : '';
+  $('res').innerHTML = falta + lista.map((x, n) => `
+    <div class="outfit">
+      <span class="pill f${x.nivel}">${FORM_NOM[x.nivel]}</span>
+      <div class="fila">${x.piezas.map(p => p.foto
+        ? `<img src="${p.foto}" alt="${esc(p.nombre)}" title="${esc(p.nombre)}">`
+        : `<div class="sinfoto sm">${esc(p.nombre)}</div>`).join('')}</div>
+      <div class="mini">${x.piezas.map(p => esc(p.nombre)).join(' + ')}</div>
+      <div style="margin-top:10px"><button class="sec" data-usar="${n}">Lo usé hoy</button></div>
+    </div>`).join('');
+}
+$('res').onclick = e => {
+  const n = e.target.dataset.usar;
+  if (n === undefined) return;
+  window.ultimos[n].piezas.forEach(p => st.usos[p.id] = Date.now());
+  guardar();
+  e.target.textContent = '¡Anotado!';
+  e.target.disabled = true;
+};
+$('btn-generar').onclick = generar;
+
+/* ---------- Inspiración ---------- */
+$('i-add').onclick = async () => {
+  const f = $('i-foto').files[0];
+  if (!f) { toast('Elige una foto primero'); return; }
+  const foto = await comprimir(f);
+  st.insp.push({ id: uid(), foto, etiquetas: parseTags($('i-etiq').value) });
+  if (guardar()) { $('i-etiq').value = ''; $('i-foto').value = ''; renderInsp(); }
+};
+function renderInsp(){
+  $('i-grid').innerHTML = st.insp.length ? st.insp.map(x => `
+    <div class="card">
+      <img src="${x.foto}" alt="">
+      <div class="mini">${x.etiquetas.map(t => `<span class="chip">${esc(t)}</span>`).join('') || 'Sin etiquetas'}</div>
+      <button class="link" data-del-insp="${x.id}">Quitar</button>
+    </div>`).join('') : '<p class="vacio">Sube fotos de outfits que te gusten.</p>';
+  const cuenta = {};
+  st.insp.forEach(x => x.etiquetas.forEach(t => cuenta[t] = (cuenta[t] || 0) + 1));
+  const top = Object.entries(cuenta).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  $('perfil').innerHTML = top.length
+    ? top.map(([t, n]) => `<span class="chip">${esc(t)} ×${n}</span>`).join('')
+    : 'Aún no hay etiquetas.';
+}
+$('i-grid').onclick = e => {
+  const id = e.target.dataset.delInsp;
+  if (!id) return;
+  st.insp = st.insp.filter(x => x.id !== id);
+  guardar(); renderInsp();
+};
+
+/* ---------- Inicio ---------- */
+llenarCategorias();
+renderCloset();
+actualizarTemp();
+</script>
+</body>
+</html>
